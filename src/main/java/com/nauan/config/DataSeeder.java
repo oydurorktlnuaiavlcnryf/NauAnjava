@@ -99,18 +99,18 @@ public class DataSeeder implements CommandLineRunner {
         r2.setImagePath("https://images.unsplash.com/photo-1529692236671-f1f6cf9683ba?w=600");
         recipeRepo.save(r2);
         ingredientRepo.saveAll(List.of(
-            new Ingredient(r2.getId(), "Thịt ba chỉ", "300", "g"),
-            new Ingredient(r2.getId(), "Thịt nạc vai", "200", "g"),
-            new Ingredient(r2.getId(), "Bún tươi", "500", "g"),
-            new Ingredient(r2.getId(), "Nước mắm", "4", "muỗng canh"),
-            new Ingredient(r2.getId(), "Đường", "3", "muỗng canh"),
-            new Ingredient(r2.getId(), "Tỏi băm", "2", "muỗng canh"),
-            new Ingredient(r2.getId(), "Rau sống các loại", "1", "đĩa")
+            new Ingredient(r2.getId(), "Thịt ba chỉ", "300", "g", 510, 27, 0, 45),
+            new Ingredient(r2.getId(), "Thịt nạc vai", "200", "g", 286, 40, 0, 14),
+            new Ingredient(r2.getId(), "Bún tươi", "500", "g", 550, 5, 120, 0.5),
+            new Ingredient(r2.getId(), "Nước mắm", "4", "muỗng canh", 20, 3, 1, 0),
+            new Ingredient(r2.getId(), "Đường", "3", "muỗng canh", 48, 0, 12, 0),
+            new Ingredient(r2.getId(), "Tỏi băm", "2", "muỗng canh", 9, 0.4, 2, 0),
+            new Ingredient(r2.getId(), "Rau sống các loại", "1", "đĩa", 15, 1, 3, 0)
         ));
         stepRepo.saveAll(List.of(
-            new RecipeStep(r2.getId(), 1, "Thái thịt ba chỉ thành miếng mỏng, ướp với nước mắm, đường, tỏi băm 30 phút"),
-            new RecipeStep(r2.getId(), 2, "Băm thịt nạc vai, nặn thành từng viên tròn, ướp tương tự"),
-            new RecipeStep(r2.getId(), 3, "Nướng thịt trên bếp than hoa cho đến khi vàng thơm, cháy xém nhẹ"),
+            new RecipeStep(r2.getId(), 1, "Thái thịt ba chỉ thành miếng mỏng, ướp với nước mắm, đường, tỏi băm 30 phút", 30),
+            new RecipeStep(r2.getId(), 2, "Băm thịt nạc vai, nặn thành từng viên tròn, ướp tương tự", 5),
+            new RecipeStep(r2.getId(), 3, "Nướng thịt trên bếp than hoa cho đến khi vàng thơm, cháy xém nhẹ", 15),
             new RecipeStep(r2.getId(), 4, "Pha nước chấm: nước mắm + đường + nước ấm + chanh + tỏi ớt"),
             new RecipeStep(r2.getId(), 5, "Bày bún ra đĩa, thịt nướng vào bát nước chấm, ăn kèm rau sống")
         ));
@@ -126,15 +126,15 @@ public class DataSeeder implements CommandLineRunner {
         r3.setImagePath("https://images.unsplash.com/photo-1562967916-eb82221dfb92?w=600");
         recipeRepo.save(r3);
         ingredientRepo.saveAll(List.of(
-            new Ingredient(r3.getId(), "Tôm sú", "200", "g"),
-            new Ingredient(r3.getId(), "Thịt ba chỉ luộc", "200", "g"),
-            new Ingredient(r3.getId(), "Bánh tráng", "10", "tấm"),
-            new Ingredient(r3.getId(), "Bún tươi", "200", "g"),
-            new Ingredient(r3.getId(), "Rau xà lách, húng quế", "1", "bó"),
-            new Ingredient(r3.getId(), "Tương đậu phộng", "100", "ml")
+            new Ingredient(r3.getId(), "Tôm sú", "200", "g", 180, 36, 0, 2),
+            new Ingredient(r3.getId(), "Thịt ba chỉ luộc", "200", "g", 340, 18, 0, 30),
+            new Ingredient(r3.getId(), "Bánh tráng", "10", "tấm", 170, 3, 38, 0.5),
+            new Ingredient(r3.getId(), "Bún tươi", "200", "g", 220, 2, 48, 0.2),
+            new Ingredient(r3.getId(), "Rau xà lách, húng quế", "1", "bó", 10, 1, 2, 0),
+            new Ingredient(r3.getId(), "Tương đậu phộng", "100", "ml", 188, 6, 16, 12)
         ));
         stepRepo.saveAll(List.of(
-            new RecipeStep(r3.getId(), 1, "Luộc tôm, bóc vỏ, bổ đôi. Luộc thịt ba chỉ, thái lát mỏng"),
+            new RecipeStep(r3.getId(), 1, "Luộc tôm, bóc vỏ, bổ đôi. Luộc thịt ba chỉ, thái lát mỏng", 10),
             new RecipeStep(r3.getId(), 2, "Nhúng bánh tráng qua nước ấm cho mềm, trải lên mặt phẳng"),
             new RecipeStep(r3.getId(), 3, "Đặt rau, bún, thịt, tôm lên bánh tráng, cuộn chặt tay"),
             new RecipeStep(r3.getId(), 4, "Chấm với tương đậu phộng hoặc nước mắm pha")

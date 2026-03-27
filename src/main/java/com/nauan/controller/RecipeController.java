@@ -205,6 +205,14 @@ public class RecipeController {
         return ResponseEntity.ok(recipeService.getViewHistory(user.getId()));
     }
 
+    @GetMapping("/search-by-ingredients")
+    public ResponseEntity<?> searchByIngredients(@RequestParam String ingredients, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) return ResponseEntity.status(401).body(Map.of("error", "Chưa đăng nhập"));
+        List<String> ingredientList = Arrays.asList(ingredients.split(","));
+        return ResponseEntity.ok(recipeService.searchByIngredients(ingredientList));
+    }
+
     @GetMapping("/categories")
     public List<Category> categories() { return recipeService.getCategories(); }
 
@@ -215,11 +223,15 @@ public class RecipeController {
         Object raw = body.get("ingredients");
         if (raw instanceof List) {
             for (Object item : (List<?>) raw) {
-                Map<String, String> m = (Map<String, String>) item;
+                Map<String, Object> m = (Map<String, Object>) item;
                 Ingredient i = new Ingredient();
-                i.setName(m.getOrDefault("name", ""));
-                i.setQuantity(m.getOrDefault("quantity", ""));
-                i.setUnit(m.getOrDefault("unit", ""));
+                i.setName(String.valueOf(m.getOrDefault("name", "")));
+                i.setQuantity(String.valueOf(m.getOrDefault("quantity", "")));
+                i.setUnit(String.valueOf(m.getOrDefault("unit", "")));
+                try { i.setCalories(m.get("calories") != null ? ((Number) m.get("calories")).doubleValue() : 0); } catch (Exception e) {}
+                try { i.setProtein(m.get("protein") != null ? ((Number) m.get("protein")).doubleValue() : 0); } catch (Exception e) {}
+                try { i.setCarbs(m.get("carbs") != null ? ((Number) m.get("carbs")).doubleValue() : 0); } catch (Exception e) {}
+                try { i.setFat(m.get("fat") != null ? ((Number) m.get("fat")).doubleValue() : 0); } catch (Exception e) {}
                 if (!i.getName().isBlank()) list.add(i);
             }
         }
@@ -237,6 +249,7 @@ public class RecipeController {
                 RecipeStep s = new RecipeStep();
                 s.setStepNumber(num++);
                 s.setDescription((String) m.getOrDefault("description", ""));
+                try { s.setDurationMinutes(m.get("durationMinutes") != null ? ((Number) m.get("durationMinutes")).intValue() : 0); } catch (Exception e) {}
                 if (!s.getDescription().isBlank()) list.add(s);
             }
         }

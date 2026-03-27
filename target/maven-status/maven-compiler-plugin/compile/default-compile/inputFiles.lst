@@ -10,6 +10,7 @@ C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\Comm
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\FavoriteRepository.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\service\UserService.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\Recipe.java
+C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\config\WebConfig.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\config\SecurityConfig.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\Comment.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\ViewHistoryRepository.java
@@ -17,9 +18,12 @@ C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\NauAnApplicatio
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\UserRepository.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\RatingRepository.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\service\RecipeService.java
+C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\MealPlan.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\User.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\RecipeRepository.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\config\DataSeeder.java
+C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\repository\MealPlanRepository.java
+C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\controller\MealPlanController.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\ViewHistory.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\Favorite.java
 C:\Users\ADMIN\Desktop\ChieuT2\NauAnjava\src\main\java\com\nauan\model\Rating.java

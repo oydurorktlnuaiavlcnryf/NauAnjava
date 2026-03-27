@@ -147,6 +147,12 @@ function renderApp() {
                     <div class="nav-item ${currentPage==='favorites'?'active':''}" onclick="navigate('favorites')">
                         <span class="icon">❤️</span> Yêu thích
                     </div>
+                    <div class="nav-item ${currentPage==='meal-plan'?'active':''}" onclick="navigate('meal-plan')">
+                        <span class="icon">🍽️</span> Kế hoạch ăn
+                    </div>
+                    <div class="nav-item ${currentPage==='pantry'?'active':''}" onclick="navigate('pantry')">
+                        <span class="icon">🧊</span> Tủ lạnh có gì?
+                    </div>
                     <div class="nav-item ${currentPage==='history'?'active':''}" onclick="navigate('history')">
                         <span class="icon">🕐</span> Lịch sử
                     </div>
@@ -218,6 +224,8 @@ async function loadPage(page) {
         case 'admin': await renderAdmin(content, topBar); break;
         case 'profile': renderProfile(content, topBar); break;
         case 'settings': renderSettings(content, topBar); break;
+        case 'meal-plan': await renderMealPlan(content, topBar); break;
+        case 'pantry': renderPantry(content, topBar); break;
     }
 }
 
@@ -339,6 +347,9 @@ async function showRecipeDetail(id) {
                     <button class="btn ${isFav ? 'btn-danger' : 'btn-secondary'}" onclick="toggleFav(${id})" id="favBtn">
                         ${isFav ? '❤️ Đã thích' : '🤍 Yêu thích'}
                     </button>
+                    <button class="btn btn-primary" onclick="startCookingMode(${id})">
+                        🍳 Bắt đầu nấu
+                    </button>
                     ${isOwner ? `
                         <button class="btn btn-secondary" onclick="editRecipe(${id})">✏️ Sửa</button>
                         <button class="btn btn-danger" onclick="deleteRecipe(${id})">🗑 Xóa</button>
@@ -369,11 +380,39 @@ async function showRecipeDetail(id) {
                         ${recipe.steps.map(s => `
                             <div class="step-item">
                                 <div class="step-number">${s.stepNumber}</div>
-                                <div class="step-text">${s.description}</div>
+                                <div class="step-text">${s.description}${s.durationMinutes > 0 ? ` <span class="step-timer-badge">⏱ ${s.durationMinutes} phút</span>` : ''}</div>
                             </div>
                         `).join('')}
                     </div>
                 </div>
+
+                ${recipe.totalCalories > 0 ? `
+                <div class="detail-section">
+                    <h2>📊 Thông tin dinh dưỡng</h2>
+                    <div class="nutrition-grid">
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${recipe.totalCalories}</div>
+                            <div class="nutrition-label">🔥 Calories (kcal)</div>
+                            <div class="nutrition-bar"><div class="nutrition-fill cal" style="width:${Math.min(recipe.totalCalories/20, 100)}%"></div></div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${recipe.totalProtein}g</div>
+                            <div class="nutrition-label">🥩 Protein</div>
+                            <div class="nutrition-bar"><div class="nutrition-fill pro" style="width:${Math.min(recipe.totalProtein/2, 100)}%"></div></div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${recipe.totalCarbs}g</div>
+                            <div class="nutrition-label">🍞 Carbs</div>
+                            <div class="nutrition-bar"><div class="nutrition-fill carb" style="width:${Math.min(recipe.totalCarbs/3, 100)}%"></div></div>
+                        </div>
+                        <div class="nutrition-item">
+                            <div class="nutrition-value">${recipe.totalFat}g</div>
+                            <div class="nutrition-label">🧈 Fat</div>
+                            <div class="nutrition-bar"><div class="nutrition-fill fat" style="width:${Math.min(recipe.totalFat/2, 100)}%"></div></div>
+                        </div>
+                    </div>
+                </div>
+                ` : ''}
 
                 <div class="detail-section">
                     <h2>⭐ Đánh giá (${renderStars(recipe.avgRating)} ${recipe.avgRating.toFixed(1)})</h2>
@@ -591,7 +630,7 @@ function ingredientRow(i = {}, idx) {
 }
 
 function stepRow(s = {}, idx) {
-    return `<div class="dynamic-row"><span style="font-weight:700;color:var(--primary);min-width:50px">Bước ${idx + 1}</span><input class="form-input step-desc" placeholder="Mô tả bước..." value="${s.description || ''}"><button class="remove-btn" onclick="this.parentElement.remove()">✕</button></div>`;
+    return `<div class="dynamic-row"><span style="font-weight:700;color:var(--primary);min-width:50px">Bước ${idx + 1}</span><input class="form-input step-desc" placeholder="Mô tả bước..." value="${s.description || ''}"><input class="form-input step-dur" placeholder="Phút" type="number" min="0" value="${s.durationMinutes || ''}" style="max-width:70px" title="Thời gian (phút)"><button class="remove-btn" onclick="this.parentElement.remove()">✕</button></div>`;
 }
 
 function addIngredientRow() {
@@ -667,7 +706,8 @@ async function saveRecipe() {
         })).filter(i => i.name.trim());
 
         const steps = [...document.querySelectorAll('#stepRows .dynamic-row')].map(row => ({
-            description: row.querySelector('.step-desc').value
+            description: row.querySelector('.step-desc').value,
+            durationMinutes: parseInt(row.querySelector('.step-dur')?.value) || 0
         })).filter(s => s.description.trim());
 
         const data = {
@@ -855,3 +895,273 @@ document.addEventListener('DOMContentLoaded', () => {
     if (savedTheme) document.documentElement.setAttribute('data-theme', savedTheme);
     init();
 });
+
+// ============ Meal Planning ============
+async function renderMealPlan(content, topBar) {
+    topBar.innerHTML = '<div class="top-bar"><b>🍽️ Kế hoạch bữa ăn</b></div>';
+    const today = new Date();
+    const monday = new Date(today);
+    monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const startDate = monday.toISOString().split('T')[0];
+    const endDate = sunday.toISOString().split('T')[0];
+
+    try {
+        const plans = await api(`/api/meal-plan?startDate=${startDate}&endDate=${endDate}`);
+        const recipes = await api('/api/recipes');
+        const days = ['Thứ 2','Thứ 3','Thứ 4','Thứ 5','Thứ 6','Thứ 7','CN'];
+        const meals = ['BREAKFAST','LUNCH','DINNER'];
+        const mealLabels = {BREAKFAST:'🌅 Sáng', LUNCH:'☀️ Trưa', DINNER:'🌙 Tối'};
+
+        let calendarHtml = '<div class="meal-calendar">';
+        calendarHtml += '<div class="meal-header"><div class="meal-label"></div>';
+        for (let d = 0; d < 7; d++) {
+            const date = new Date(monday);
+            date.setDate(monday.getDate() + d);
+            const dateStr = date.toISOString().split('T')[0];
+            const isToday = dateStr === today.toISOString().split('T')[0];
+            calendarHtml += `<div class="meal-day-header ${isToday ? 'today' : ''}">${days[d]}<br><small>${date.getDate()}/${date.getMonth()+1}</small></div>`;
+        }
+        calendarHtml += '</div>';
+
+        for (const meal of meals) {
+            calendarHtml += `<div class="meal-row"><div class="meal-label">${mealLabels[meal]}</div>`;
+            for (let d = 0; d < 7; d++) {
+                const date = new Date(monday);
+                date.setDate(monday.getDate() + d);
+                const dateStr = date.toISOString().split('T')[0];
+                const plan = plans.find(p => p.planDate === dateStr && p.mealType === meal);
+                calendarHtml += `<div class="meal-cell" ondrop="dropMealPlan(event,'${dateStr}','${meal}')" ondragover="event.preventDefault()">`;
+                if (plan) {
+                    calendarHtml += `<div class="meal-item" title="${plan.recipeTitle}"><span class="meal-title">${plan.recipeTitle}</span><button class="meal-remove" onclick="removeMealPlan(${plan.id})">✕</button></div>`;
+                } else {
+                    calendarHtml += `<button class="meal-add-btn" onclick="showAddMealDialog('${dateStr}','${meal}')">+</button>`;
+                }
+                calendarHtml += '</div>';
+            }
+            calendarHtml += '</div>';
+        }
+        calendarHtml += '</div>';
+
+        content.innerHTML = `
+            <h2 class="page-title">🍽️ Kế hoạch bữa ăn tuần (${monday.getDate()}/${monday.getMonth()+1} - ${sunday.getDate()}/${sunday.getMonth()+1})</h2>
+            ${calendarHtml}
+            <div style="margin-top:24px">
+                <button class="btn btn-primary" onclick="showShoppingList('${startDate}','${endDate}')">🛒 Danh sách đi chợ</button>
+            </div>
+            <div id="shoppingListContainer"></div>
+            <div id="mealDialog" class="meal-dialog" style="display:none">
+                <div class="meal-dialog-content">
+                    <h3>➕ Chọn công thức</h3>
+                    <input class="form-input" id="mealSearchInput" placeholder="Tìm công thức..." oninput="filterMealRecipes()">
+                    <div id="mealRecipeList" class="meal-recipe-list">
+                        ${recipes.map(r => `<div class="meal-recipe-option" onclick="selectMealRecipe(${r.id},'${r.title.replace(/'/g,"\\'")}')">${r.title} <small>(${r.cookTimeMinutes}p)</small></div>`).join('')}
+                    </div>
+                    <button class="btn btn-secondary btn-block" onclick="closeMealDialog()" style="margin-top:12px">Hủy</button>
+                </div>
+            </div>`;
+    } catch(e) { content.innerHTML = `<div class="empty-state"><div class="emoji">❌</div><h3>${e.message}</h3></div>`; }
+}
+
+let pendingMealDate = '', pendingMealType = '';
+function showAddMealDialog(date, mealType) {
+    pendingMealDate = date; pendingMealType = mealType;
+    document.getElementById('mealDialog').style.display = 'flex';
+}
+function closeMealDialog() { document.getElementById('mealDialog').style.display = 'none'; }
+function filterMealRecipes() {
+    const q = document.getElementById('mealSearchInput').value.toLowerCase();
+    document.querySelectorAll('.meal-recipe-option').forEach(el => {
+        el.style.display = el.textContent.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+async function selectMealRecipe(recipeId, title) {
+    closeMealDialog();
+    try {
+        await api('/api/meal-plan', { method: 'POST', body: JSON.stringify({ planDate: pendingMealDate, mealType: pendingMealType, recipeId }) });
+        toast(`Đã thêm "${title}" vào kế hoạch 🍽️`);
+        navigate('meal-plan');
+    } catch(e) { toast(e.message, 'error'); }
+}
+async function removeMealPlan(id) {
+    try {
+        await api(`/api/meal-plan/${id}`, { method: 'DELETE' });
+        toast('Đã xóa khỏi kế hoạch');
+        navigate('meal-plan');
+    } catch(e) { toast(e.message, 'error'); }
+}
+async function showShoppingList(startDate, endDate) {
+    try {
+        const items = await api(`/api/meal-plan/shopping-list?startDate=${startDate}&endDate=${endDate}`);
+        const container = document.getElementById('shoppingListContainer');
+        if (!items.length) { container.innerHTML = '<p style="color:var(--text-secondary);margin-top:16px">Chưa có công thức nào trong tuần này.</p>'; return; }
+        container.innerHTML = `
+            <div class="shopping-list">
+                <h3>🛒 Danh sách đi chợ</h3>
+                <ul>${items.map(i => `<li><label><input type="checkbox"> <strong>${i.name}</strong> ${i.quantity ? `— ${i.quantity} ${i.unit}` : ''}</label></li>`).join('')}</ul>
+            </div>`;
+    } catch(e) { toast(e.message, 'error'); }
+}
+
+// ============ Pantry Search (Tủ lạnh có gì?) ============
+let pantryIngredients = [];
+function renderPantry(content, topBar) {
+    topBar.innerHTML = '<div class="top-bar"><b>🧊 Tủ lạnh có gì?</b></div>';
+    content.innerHTML = `
+        <div class="pantry-page">
+            <div class="pantry-input-area">
+                <h2 class="page-title">🧊 Nhập nguyên liệu bạn đang có</h2>
+                <p style="color:var(--text-secondary);margin-bottom:16px">Gõ tên nguyên liệu rồi nhấn Enter hoặc dấu phẩy. App sẽ tìm công thức phù hợp!</p>
+                <div class="pantry-tags" id="pantryTags">
+                    ${pantryIngredients.map((ing, i) => `<span class="pantry-tag">${ing} <button onclick="removePantryIng(${i})">✕</button></span>`).join('')}
+                    <input class="pantry-input" id="pantryInput" placeholder="VD: trứng, thịt bò, hành..." onkeydown="handlePantryKey(event)">
+                </div>
+                <div style="margin-top:16px;display:flex;gap:8px">
+                    <button class="btn btn-primary" onclick="searchPantry()">🔍 Tìm công thức</button>
+                    <button class="btn btn-secondary" onclick="pantryIngredients=[];renderPantry(document.getElementById('pageContent'),document.getElementById('topBar'))">🗑 Xóa hết</button>
+                </div>
+            </div>
+            <div id="pantryResults"></div>
+        </div>`;
+    document.getElementById('pantryInput').focus();
+}
+function handlePantryKey(e) {
+    if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        const val = e.target.value.trim().replace(',','');
+        if (val && !pantryIngredients.includes(val)) {
+            pantryIngredients.push(val);
+            renderPantry(document.getElementById('pageContent'), document.getElementById('topBar'));
+        }
+    }
+}
+function removePantryIng(idx) {
+    pantryIngredients.splice(idx, 1);
+    renderPantry(document.getElementById('pageContent'), document.getElementById('topBar'));
+}
+async function searchPantry() {
+    if (!pantryIngredients.length) { toast('Hãy nhập ít nhất 1 nguyên liệu!', 'error'); return; }
+    const results = document.getElementById('pantryResults');
+    results.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+    try {
+        const recipes = await api(`/api/recipes/search-by-ingredients?ingredients=${encodeURIComponent(pantryIngredients.join(','))}`);
+        if (!recipes.length) {
+            results.innerHTML = '<div class="empty-state"><div class="emoji">🤷</div><h3>Không tìm thấy công thức nào</h3><p>Thử thêm nguyên liệu khác!</p></div>';
+            return;
+        }
+        results.innerHTML = `
+            <h3 style="margin:24px 0 16px">📋 Tìm thấy ${recipes.length} công thức</h3>
+            <div class="pantry-results-grid">
+                ${recipes.map(r => `
+                    <div class="pantry-result-card" onclick="showRecipeDetail(${r.id})">
+                        <div class="pantry-match">
+                            <div class="match-bar"><div class="match-fill" style="width:${r.matchPercent}%"></div></div>
+                            <span class="match-text">${r.matchPercent}% khớp</span>
+                        </div>
+                        <h4>${r.title}</h4>
+                        <div class="card-meta"><span>⏱ ${r.cookTimeMinutes}p</span><span>${renderStars(r.avgRating)}</span></div>
+                        <div style="margin-top:8px;font-size:0.82rem;color:var(--text-secondary)">
+                            <strong>Cần thêm:</strong> ${r.ingredients.filter(i => !pantryIngredients.some(p => i.name.toLowerCase().includes(p.toLowerCase()) || p.toLowerCase().includes(i.name.toLowerCase()))).map(i => i.name).join(', ') || 'Đủ nguyên liệu! ✅'}
+                        </div>
+                    </div>
+                `).join('')}
+            </div>`;
+    } catch(e) { toast(e.message, 'error'); results.innerHTML = ''; }
+}
+
+// ============ Cooking Mode ============
+let cookingRecipe = null, cookingStep = 0, cookingTimer = null, cookingSeconds = 0;
+async function startCookingMode(recipeId) {
+    try {
+        cookingRecipe = await api(`/api/recipes/${recipeId}`);
+        cookingStep = 0;
+        renderCookingMode();
+    } catch(e) { toast(e.message, 'error'); }
+}
+function renderCookingMode() {
+    const r = cookingRecipe;
+    const s = r.steps[cookingStep];
+    const total = r.steps.length;
+    const progress = ((cookingStep + 1) / total * 100).toFixed(0);
+    let overlay = document.getElementById('cookingOverlay');
+    if (!overlay) {
+        overlay = document.createElement('div');
+        overlay.id = 'cookingOverlay';
+        overlay.className = 'cooking-overlay';
+        document.body.appendChild(overlay);
+    }
+    overlay.innerHTML = `
+        <div class="cooking-container">
+            <div class="cooking-header">
+                <h2>🍳 ${r.title}</h2>
+                <button class="cooking-close" onclick="exitCookingMode()">✕</button>
+            </div>
+            <div class="cooking-progress">
+                <div class="cooking-progress-fill" style="width:${progress}%"></div>
+            </div>
+            <div class="cooking-step-info">Bước ${cookingStep + 1} / ${total}</div>
+            <div class="cooking-body">
+                <div class="cooking-step-number">${s.stepNumber}</div>
+                <div class="cooking-step-text">${s.description}</div>
+                ${s.durationMinutes > 0 ? `
+                <div class="cooking-timer-area">
+                    <div class="cooking-timer-display" id="cookingTimerDisplay">${formatTime(s.durationMinutes * 60)}</div>
+                    <div class="cooking-timer-btns">
+                        <button class="btn btn-primary btn-lg" onclick="startTimer(${s.durationMinutes * 60})" id="timerStartBtn">▶ Bắt đầu đếm</button>
+                        <button class="btn btn-secondary btn-lg" onclick="resetTimer(${s.durationMinutes * 60})">↻ Reset</button>
+                    </div>
+                </div>` : ''}
+            </div>
+            <div class="cooking-nav">
+                <button class="btn btn-secondary btn-lg" onclick="prevCookingStep()" ${cookingStep === 0 ? 'disabled' : ''}>← Trước</button>
+                ${cookingStep < total - 1 ?
+                    `<button class="btn btn-primary btn-lg" onclick="nextCookingStep()">Tiếp →</button>` :
+                    `<button class="btn btn-primary btn-lg" onclick="exitCookingMode()">✅ Hoàn thành!</button>`
+                }
+            </div>
+        </div>`;
+}
+function nextCookingStep() { if (cookingStep < cookingRecipe.steps.length - 1) { stopTimer(); cookingStep++; renderCookingMode(); } }
+function prevCookingStep() { if (cookingStep > 0) { stopTimer(); cookingStep--; renderCookingMode(); } }
+function exitCookingMode() {
+    stopTimer();
+    const overlay = document.getElementById('cookingOverlay');
+    if (overlay) overlay.remove();
+    cookingRecipe = null;
+}
+function startTimer(totalSecs) {
+    stopTimer();
+    cookingSeconds = totalSecs;
+    const btn = document.getElementById('timerStartBtn');
+    if (btn) { btn.textContent = '⏸ Tạm dừng'; btn.onclick = () => stopTimer(); }
+    cookingTimer = setInterval(() => {
+        cookingSeconds--;
+        const display = document.getElementById('cookingTimerDisplay');
+        if (display) display.textContent = formatTime(cookingSeconds);
+        if (cookingSeconds <= 0) {
+            stopTimer();
+            if (display) display.textContent = '⏰ Hết giờ!';
+            try { new Audio('data:audio/wav;base64,UklGRl9vT19teleAAAA=').play(); } catch(e) {}
+            toast('⏰ Hết giờ! Chuyển sang bước tiếp theo!', 'success');
+        }
+    }, 1000);
+}
+function stopTimer() {
+    if (cookingTimer) { clearInterval(cookingTimer); cookingTimer = null; }
+    const btn = document.getElementById('timerStartBtn');
+    if (btn) { btn.textContent = '▶ Tiếp tục'; btn.onclick = () => startTimer(cookingSeconds); }
+}
+function resetTimer(totalSecs) {
+    stopTimer();
+    cookingSeconds = totalSecs;
+    const display = document.getElementById('cookingTimerDisplay');
+    if (display) display.textContent = formatTime(totalSecs);
+    const btn = document.getElementById('timerStartBtn');
+    if (btn) { btn.textContent = '▶ Bắt đầu đếm'; btn.onclick = () => startTimer(totalSecs); }
+}
+function formatTime(secs) {
+    const m = Math.floor(secs / 60);
+    const s = secs % 60;
+    return `${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+}

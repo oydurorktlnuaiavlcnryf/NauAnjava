@@ -15,6 +15,10 @@
 | ❤️ Yêu thích | Lưu công thức yêu thích |
 | 🕐 Lịch sử xem | Xem lại các công thức đã xem gần đây |
 | 💡 Gợi ý | Gợi ý công thức dựa trên lịch sử |
+| 🍽️ Kế hoạch bữa ăn | Lập kế hoạch ăn tuần (sáng/trưa/tối) + danh sách đi chợ tự động |
+| 🧊 Tủ lạnh có gì? | Nhập nguyên liệu đang có → gợi ý công thức phù hợp (% khớp) |
+| 📊 Dinh dưỡng | Hiển thị calories, protein, carbs, fat cho mỗi công thức |
+| 🍳 Cooking Mode | Chế độ nấu ăn toàn màn hình, hướng dẫn từng bước + timer đếm ngược |
 | 👤 Hồ sơ cá nhân | Cập nhật thông tin, đổi mật khẩu |
 | ⚙️ Quản trị (Admin) | Quản lý người dùng, thống kê hệ thống |
 | 🌙 Dark Mode | Chế độ tối tiết kiệm mắt |
@@ -43,6 +47,7 @@ NauAnjava/
 │   │   │   ├── controller/
 │   │   │   │   ├── AuthController.java    # API đăng nhập/đăng ký
 │   │   │   │   ├── RecipeController.java  # API công thức + upload ảnh
+│   │   │   │   ├── MealPlanController.java# API kế hoạch bữa ăn
 │   │   │   │   └── AdminController.java   # API quản trị
 │   │   │   ├── model/                     # Entity classes (JPA)
 │   │   │   ├── repository/               # Spring Data repositories
@@ -153,6 +158,15 @@ spring.servlet.multipart.max-request-size=10MB
 | GET | `/api/recipes/favorites` | Danh sách yêu thích |
 | GET | `/api/recipes/history` | Lịch sử xem |
 | GET | `/api/recipes/suggestions` | Gợi ý công thức |
+| GET | `/api/recipes/search-by-ingredients?ingredients=...` | Tìm theo nguyên liệu |
+
+### Meal Plan
+| Method | URL | Mô tả |
+|--------|-----|-------|
+| GET | `/api/meal-plan?startDate=...&endDate=...` | Lấy kế hoạch tuần |
+| POST | `/api/meal-plan` | Thêm công thức vào kế hoạch |
+| DELETE | `/api/meal-plan/{id}` | Xóa khỏi kế hoạch |
+| GET | `/api/meal-plan/shopping-list?startDate=...&endDate=...` | Danh sách đi chợ |
 
 ### Admin
 | Method | URL | Mô tả |

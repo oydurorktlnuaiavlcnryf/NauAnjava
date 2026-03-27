@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Date;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -20,6 +21,7 @@ public class RecipeService {
     @Autowired private ViewHistoryRepository viewHistoryRepo;
     @Autowired private CategoryRepository categoryRepo;
     @Autowired private UserRepository userRepo;
+    @Autowired private MealPlanRepository mealPlanRepo;
 
     // ========== Recipe CRUD ==========
     @Transactional
@@ -101,6 +103,38 @@ public class RecipeService {
         return recipes;
     }
 
+    // ========== Search by Ingredients (Tủ lạnh có gì?) ==========
+    public List<Recipe> searchByIngredients(List<String> ingredientNames) {
+        List<Recipe> allRecipes = recipeRepo.findByStatusOrderByCreatedAtDesc("APPROVED");
+        List<Recipe> results = new ArrayList<>();
+
+        for (Recipe recipe : allRecipes) {
+            enrichRecipe(recipe);
+            List<Ingredient> recipeIngredients = recipe.getIngredients();
+            if (recipeIngredients.isEmpty()) continue;
+
+            int matchCount = 0;
+            for (Ingredient ri : recipeIngredients) {
+                String riName = ri.getName().toLowerCase();
+                for (String userIng : ingredientNames) {
+                    if (riName.contains(userIng.toLowerCase().trim()) || userIng.toLowerCase().trim().contains(riName)) {
+                        matchCount++;
+                        break;
+                    }
+                }
+            }
+
+            if (matchCount > 0) {
+                int percent = (int) Math.round((double) matchCount / recipeIngredients.size() * 100);
+                recipe.setMatchPercent(percent);
+                results.add(recipe);
+            }
+        }
+
+        results.sort((a, b) -> b.getMatchPercent() - a.getMatchPercent());
+        return results;
+    }
+
     // ========== Ratings ==========
     public void rateRecipe(int recipeId, int userId, int stars) {
         Optional<Rating> existing = ratingRepo.findByRecipeIdAndUserId(recipeId, userId);
@@ -136,13 +170,13 @@ public class RecipeService {
         Optional<Favorite> existing = favoriteRepo.findByRecipeIdAndUserId(recipeId, userId);
         if (existing.isPresent()) {
             favoriteRepo.delete(existing.get());
-            return false; // removed
+            return false;
         } else {
             Favorite f = new Favorite();
             f.setRecipeId(recipeId);
             f.setUserId(userId);
             favoriteRepo.save(f);
-            return true; // added
+            return true;
         }
     }
 
@@ -173,6 +207,62 @@ public class RecipeService {
                 .collect(Collectors.toList());
     }
 
+    // ========== Meal Plan ==========
+    public MealPlan addMealPlan(int userId, Date planDate, String mealType, int recipeId) {
+        MealPlan mp = new MealPlan();
+        mp.setUserId(userId);
+        mp.setPlanDate(planDate);
+        mp.setMealType(mealType);
+        mp.setRecipeId(recipeId);
+        return mealPlanRepo.save(mp);
+    }
+
+    public List<MealPlan> getMealPlans(int userId, Date startDate, Date endDate) {
+        List<MealPlan> plans = mealPlanRepo.findByUserIdAndPlanDateBetweenOrderByPlanDateAscMealTypeAsc(userId, startDate, endDate);
+        plans.forEach(p -> {
+            recipeRepo.findById(p.getRecipeId()).ifPresent(r -> {
+                p.setRecipeTitle(r.getTitle());
+                p.setRecipeImage(r.getImagePath());
+                p.setCookTimeMinutes(r.getCookTimeMinutes());
+            });
+        });
+        return plans;
+    }
+
+    @Transactional
+    public void deleteMealPlan(int planId, int userId) {
+        mealPlanRepo.deleteByIdAndUserId(planId, userId);
+    }
+
+    public List<Map<String, Object>> getShoppingList(int userId, Date startDate, Date endDate) {
+        List<MealPlan> plans = mealPlanRepo.findByUserIdAndPlanDateBetweenOrderByPlanDateAscMealTypeAsc(userId, startDate, endDate);
+        Map<String, Map<String, Object>> grouped = new LinkedHashMap<>();
+
+        for (MealPlan plan : plans) {
+            List<Ingredient> ingredients = ingredientRepo.findByRecipeIdOrderById(plan.getRecipeId());
+            for (Ingredient ing : ingredients) {
+                String key = ing.getName().toLowerCase().trim();
+                if (grouped.containsKey(key)) {
+                    Map<String, Object> item = grouped.get(key);
+                    try {
+                        double existing = Double.parseDouble(item.get("quantity").toString());
+                        double add = Double.parseDouble(ing.getQuantity());
+                        item.put("quantity", String.valueOf(existing + add));
+                    } catch (NumberFormatException e) {
+                        // Non-numeric quantity, just keep original
+                    }
+                } else {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("name", ing.getName());
+                    item.put("quantity", ing.getQuantity());
+                    item.put("unit", ing.getUnit());
+                    grouped.put(key, item);
+                }
+            }
+        }
+        return new ArrayList<>(grouped.values());
+    }
+
     // ========== Categories ==========
     public List<Category> getCategories() { return categoryRepo.findAll(); }
 
@@ -186,7 +276,21 @@ public class RecipeService {
         userRepo.findById(r.getUserId()).ifPresent(u -> r.setAuthorName(u.getDisplayName()));
         try { r.setAvgRating(ratingRepo.getAvgRating(r.getId())); } catch (Exception e) { r.setAvgRating(0); }
         r.setRatingCount((int) ratingRepo.countByRecipeId(r.getId()));
-        r.setIngredients(ingredientRepo.findByRecipeIdOrderById(r.getId()));
+        List<Ingredient> ingredients = ingredientRepo.findByRecipeIdOrderById(r.getId());
+        r.setIngredients(ingredients);
         r.setSteps(stepRepo.findByRecipeIdOrderByStepNumber(r.getId()));
+
+        // Calculate nutrition
+        double cal = 0, pro = 0, carb = 0, fat = 0;
+        for (Ingredient ing : ingredients) {
+            cal += ing.getCalories();
+            pro += ing.getProtein();
+            carb += ing.getCarbs();
+            fat += ing.getFat();
+        }
+        r.setTotalCalories(Math.round(cal * 10.0) / 10.0);
+        r.setTotalProtein(Math.round(pro * 10.0) / 10.0);
+        r.setTotalCarbs(Math.round(carb * 10.0) / 10.0);
+        r.setTotalFat(Math.round(fat * 10.0) / 10.0);
     }
 }

@@ -52,6 +52,11 @@ public class Recipe {
     @Transient private int ratingCount;
     @Transient private List<Ingredient> ingredients = new ArrayList<>();
     @Transient private List<RecipeStep> steps = new ArrayList<>();
+    @Transient private double totalCalories;
+    @Transient private double totalProtein;
+    @Transient private double totalCarbs;
+    @Transient private double totalFat;
+    @Transient private int matchPercent;
 
     public Recipe() {}
 
@@ -89,4 +94,14 @@ public class Recipe {
     public void setIngredients(List<Ingredient> ingredients) { this.ingredients = ingredients; }
     public List<RecipeStep> getSteps() { return steps; }
     public void setSteps(List<RecipeStep> steps) { this.steps = steps; }
+    public double getTotalCalories() { return totalCalories; }
+    public void setTotalCalories(double totalCalories) { this.totalCalories = totalCalories; }
+    public double getTotalProtein() { return totalProtein; }
+    public void setTotalProtein(double totalProtein) { this.totalProtein = totalProtein; }
+    public double getTotalCarbs() { return totalCarbs; }
+    public void setTotalCarbs(double totalCarbs) { this.totalCarbs = totalCarbs; }
+    public double getTotalFat() { return totalFat; }
+    public void setTotalFat(double totalFat) { this.totalFat = totalFat; }
+    public int getMatchPercent() { return matchPercent; }
+    public void setMatchPercent(int matchPercent) { this.matchPercent = matchPercent; }
 }
