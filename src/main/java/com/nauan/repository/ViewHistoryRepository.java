@@ -6,6 +6,6 @@ import org.springframework.data.jpa.repository.Query;
 import java.util.List;
 
 public interface ViewHistoryRepository extends JpaRepository<ViewHistory, Integer> {
-    @Query("SELECT DISTINCT v.recipeId FROM ViewHistory v WHERE v.userId = :userId ORDER BY v.viewedAt DESC")
+    @Query(value = "SELECT recipe_id FROM view_history WHERE user_id = :userId GROUP BY recipe_id ORDER BY MAX(viewed_at) DESC", nativeQuery = true)
     List<Integer> findRecentRecipeIds(int userId);
 }

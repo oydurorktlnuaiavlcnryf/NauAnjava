@@ -504,6 +504,7 @@ async function renderSuggestions(content, topBar) {
 
 // ============ Recipe Form ============
 let editingRecipe = null;
+let selectedImageFile = null;
 
 async function editRecipe(id) {
     editingRecipe = await api(`/api/recipes/${id}`);
@@ -548,8 +549,19 @@ function renderRecipeForm(content, topBar) {
                     </div>
                 </div>
                 <div class="form-group">
-                    <label>Link hình ảnh (URL)</label>
-                    <input class="form-input" id="fImage" value="${r?.imagePath || ''}" placeholder="https://...">
+                    <label>📷 Hình ảnh</label>
+                    <div id="imageUploadArea" class="image-upload-area" onclick="document.getElementById('fImageFile').click()">
+                        <input type="file" id="fImageFile" accept="image/*" style="display:none" onchange="handleImageSelect(event)">
+                        <div id="imagePreviewContainer">
+                            ${r?.imagePath ? `<img id="imagePreview" src="${r.imagePath}" style="max-width:100%;max-height:200px;border-radius:8px">` : `
+                            <div style="text-align:center;padding:30px 20px;color:var(--text-secondary)">
+                                <div style="font-size:2.5rem;margin-bottom:8px">📷</div>
+                                <p style="margin:0;font-weight:600">Nhấp để chọn ảnh</p>
+                                <p style="margin:4px 0 0;font-size:0.85rem;color:var(--text-muted)">Hỗ trợ JPG, PNG, GIF (tối đa 10MB)</p>
+                            </div>`}
+                        </div>
+                    </div>
+                    <input type="hidden" id="fImage" value="${r?.imagePath || ''}">
                 </div>
             </div>
 
@@ -569,8 +581,9 @@ function renderRecipeForm(content, topBar) {
                 <button class="btn btn-secondary btn-sm" onclick="addStepRow()" style="margin-top:8px">+ Thêm bước</button>
             </div>
 
-            <button class="btn btn-primary btn-lg btn-block" onclick="saveRecipe()">${r ? '💾 Cập nhật' : '💾 Lưu công thức'}</button>
+            <button class="btn btn-primary btn-lg btn-block" id="saveRecipeBtn" onclick="saveRecipe()">${r ? '💾 Cập nhật' : '💾 Lưu công thức'}</button>
         </div>`;
+    selectedImageFile = null;
 }
 
 function ingredientRow(i = {}, idx) {
@@ -591,27 +604,80 @@ function addStepRow() {
     rows.insertAdjacentHTML('beforeend', stepRow({}, count));
 }
 
+function handleImageSelect(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+        toast('Chỉ chấp nhận file hình ảnh!', 'error');
+        return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+        toast('File quá lớn! Tối đa 10MB', 'error');
+        return;
+    }
+
+    selectedImageFile = file;
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        document.getElementById('imagePreviewContainer').innerHTML = `
+            <img id="imagePreview" src="${e.target.result}" style="max-width:100%;max-height:200px;border-radius:8px">
+            <p style="margin:8px 0 0;font-size:0.85rem;color:var(--text-secondary)">📎 ${file.name} (${(file.size/1024).toFixed(0)} KB)</p>
+            <button class="btn btn-sm btn-secondary" style="margin-top:8px" onclick="event.stopPropagation();removeSelectedImage()">✕ Xóa ảnh</button>
+        `;
+    };
+    reader.readAsDataURL(file);
+}
+
+function removeSelectedImage() {
+    selectedImageFile = null;
+    document.getElementById('fImage').value = '';
+    document.getElementById('fImageFile').value = '';
+    document.getElementById('imagePreviewContainer').innerHTML = `
+        <div style="text-align:center;padding:30px 20px;color:var(--text-secondary)">
+            <div style="font-size:2.5rem;margin-bottom:8px">📷</div>
+            <p style="margin:0;font-weight:600">Nhấp để chọn ảnh</p>
+            <p style="margin:4px 0 0;font-size:0.85rem;color:var(--text-muted)">Hỗ trợ JPG, PNG, GIF (tối đa 10MB)</p>
+        </div>
+    `;
+}
+
 async function saveRecipe() {
     const title = document.getElementById('fTitle').value.trim();
     if (!title) { toast('Tên công thức không được để trống!', 'error'); return; }
 
-    const ingredients = [...document.querySelectorAll('#ingredientRows .dynamic-row')].map(row => ({
-        name: row.querySelector('.ing-name').value, quantity: row.querySelector('.ing-qty').value, unit: row.querySelector('.ing-unit').value
-    })).filter(i => i.name.trim());
-
-    const steps = [...document.querySelectorAll('#stepRows .dynamic-row')].map(row => ({
-        description: row.querySelector('.step-desc').value
-    })).filter(s => s.description.trim());
-
-    const data = {
-        title, description: document.getElementById('fDesc').value,
-        categoryId: parseInt(document.getElementById('fCategory').value) || null,
-        difficulty: document.getElementById('fDifficulty').value,
-        cookTimeMinutes: parseInt(document.getElementById('fCookTime').value) || 30,
-        imagePath: document.getElementById('fImage').value, ingredients, steps
-    };
+    const saveBtn = document.getElementById('saveRecipeBtn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = '⏳ Đang lưu...';
 
     try {
+        // Upload image if a new file was selected
+        let imagePath = document.getElementById('fImage').value;
+        if (selectedImageFile) {
+            const formData = new FormData();
+            formData.append('file', selectedImageFile);
+            const uploadRes = await fetch('/api/recipes/upload-image', { method: 'POST', body: formData });
+            const uploadData = await uploadRes.json();
+            if (!uploadRes.ok) throw new Error(uploadData.error || 'Lỗi tải ảnh');
+            imagePath = uploadData.imagePath;
+        }
+
+        const ingredients = [...document.querySelectorAll('#ingredientRows .dynamic-row')].map(row => ({
+            name: row.querySelector('.ing-name').value, quantity: row.querySelector('.ing-qty').value, unit: row.querySelector('.ing-unit').value
+        })).filter(i => i.name.trim());
+
+        const steps = [...document.querySelectorAll('#stepRows .dynamic-row')].map(row => ({
+            description: row.querySelector('.step-desc').value
+        })).filter(s => s.description.trim());
+
+        const data = {
+            title, description: document.getElementById('fDesc').value,
+            categoryId: parseInt(document.getElementById('fCategory').value) || null,
+            difficulty: document.getElementById('fDifficulty').value,
+            cookTimeMinutes: parseInt(document.getElementById('fCookTime').value) || 30,
+            imagePath, ingredients, steps
+        };
+
         if (editingRecipe) {
             await api(`/api/recipes/${editingRecipe.id}`, { method: 'PUT', body: JSON.stringify(data) });
             toast('Cập nhật thành công! ✅');
@@ -620,8 +686,13 @@ async function saveRecipe() {
             toast('Tạo công thức thành công! 🎉');
         }
         editingRecipe = null;
+        selectedImageFile = null;
         navigate('home');
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) {
+        toast(e.message, 'error');
+        saveBtn.disabled = false;
+        saveBtn.textContent = editingRecipe ? '💾 Cập nhật' : '💾 Lưu công thức';
+    }
 }
 
 // ============ Profile ============

@@ -1118,6 +1118,38 @@ textarea.form-input {
   }
 }
 
+/* ====== Image Upload ====== */
+.image-upload-area {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: var(--transition);
+  overflow: hidden;
+  background: var(--bg);
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.image-upload-area:hover {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+#imagePreviewContainer {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 12px;
+}
+
+#imagePreviewContainer img {
+  object-fit: cover;
+  box-shadow: var(--shadow);
+}
+
 /* ====== Responsive ====== */
 @media (max-width: 768px) {
   .sidebar {

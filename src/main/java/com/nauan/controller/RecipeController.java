@@ -6,13 +6,53 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.*;
 import java.util.*;
 
 @RestController
 @RequestMapping("/api/recipes")
 public class RecipeController {
     @Autowired private RecipeService recipeService;
+
+    @PostMapping("/upload-image")
+    public ResponseEntity<?> uploadImage(@RequestParam("file") MultipartFile file, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        if (user == null) return ResponseEntity.status(401).body(Map.of("error", "Chưa đăng nhập"));
+
+        if (file.isEmpty()) return ResponseEntity.badRequest().body(Map.of("error", "File trống"));
+
+        // Validate file type
+        String contentType = file.getContentType();
+        if (contentType == null || !contentType.startsWith("image/")) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Chỉ chấp nhận file hình ảnh"));
+        }
+
+        try {
+            // Create uploads directory if not exists
+            Path uploadDir = Paths.get("uploads").toAbsolutePath();
+            Files.createDirectories(uploadDir);
+
+            // Generate unique filename
+            String originalName = file.getOriginalFilename();
+            String ext = "";
+            if (originalName != null && originalName.contains(".")) {
+                ext = originalName.substring(originalName.lastIndexOf("."));
+            }
+            String filename = UUID.randomUUID().toString() + ext;
+
+            // Save file
+            Path filePath = uploadDir.resolve(filename);
+            Files.copy(file.getInputStream(), filePath, StandardCopyOption.REPLACE_EXISTING);
+
+            String imageUrl = "/uploads/" + filename;
+            return ResponseEntity.ok(Map.of("imagePath", imageUrl));
+        } catch (IOException e) {
+            return ResponseEntity.status(500).body(Map.of("error", "Lỗi lưu file: " + e.getMessage()));
+        }
+    }
 
     @GetMapping
     public List<Recipe> getAll(@RequestParam(required = false) String keyword,
